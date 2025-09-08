@@ -14,11 +14,19 @@ router.use('/auth', authRouter);
 router.use('/user', userRouter);
 
 router.get('/drivers', authorizeToken, (req, res) => {
-    res.status(200).json(driversData)
+    if (process.env.ENVIRONMENT !== 'production') {
+        return res.status(200).json(driversData)
+    }
+    // TODO: implement call API partner
+    return res.status(200).json('')
 })
 
 router.get('/vehicles', authorizeToken, (req, res) => {
-    res.status(200).json(vehiclesData)
+    if (process.env.ENVIRONMENT !== 'production') {
+        return res.status(200).json(driversData)
+    }
+    // TODO: implement call API partner
+    return res.status(200).json(vehiclesData)
 })
 
 module.exports = router;
