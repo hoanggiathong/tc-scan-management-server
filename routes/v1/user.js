@@ -17,6 +17,7 @@ router.get('/profile', authorizationMiddleware, async function(req, res, next) {
         name: req.user.username,
         role: req.user.role,
         route: {
+            id:   route._id,
             name: route.name,
             code: route.code,
         }

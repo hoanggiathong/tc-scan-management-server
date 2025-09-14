@@ -1,0 +1,17 @@
+const mongoose = require('mongoose');
+
+const TripSchema = new mongoose.Schema({
+    _id: mongoose.Schema.Types.ObjectId, // MongoDB auto-generated ID
+    tripCode: { type: String, required: true, unique: true }, // Unique trip identifier
+    fromRoute: { type: String, index: true },
+    driverName: { type: String },              // Driver's full name
+    vehiclePlate: { type: String },            // License plate number
+    status: {
+        type: String,
+        enum: ['draft', 'departed_from_hub'],                     // Trip status
+        default: 'draft'
+    },
+}, {timestamps: true});
+
+
+module.exports = mongoose.model('trip', TripSchema);
