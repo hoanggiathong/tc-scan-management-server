@@ -78,7 +78,6 @@ router.get('/:tripId/parcel', authorizationMiddleware, async (req, res, next) =>
     }
 });
 
-
 router.get('/get-shipment-in-day', authorizationMiddleware, async function(req, res, next) {
     const routeId = req.query.routeId
     if (!routeId || routeId.length === 0) {

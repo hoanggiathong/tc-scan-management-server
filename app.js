@@ -9,7 +9,7 @@ var logger = require("morgan");
 var cors = require("cors");
 
 const swaggerUi = require("swagger-ui-express");
-const swaggerSpec = require("@/infra/swagger");
+const swaggerSpec = require("./infra/swagger");
 
 const connectDB = require("./infra/db");
 
@@ -36,7 +36,7 @@ app.use(express.static(path.join(__dirname, "public")));
 
 // Swagger UI
 app.use(
-  "/docs",
+  "/api-docs",
   swaggerUi.serve,
   swaggerUi.setup(swaggerSpec, {
     explorer: true,

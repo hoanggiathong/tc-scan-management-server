@@ -1,7 +1,7 @@
 const swaggerJSDoc = require("swagger-jsdoc");
 
 const swaggerDefinition = {
-  openapi: "3.0.3",
+  openapi: "3.1.0",
   info: {
     title: "TC Express Scanner Service API",
     version: "1.0.0",
@@ -9,7 +9,7 @@ const swaggerDefinition = {
   },
   servers: [
     {
-      url: `http://localhost:${process.env.PORT || 3000}`,
+      url: `http://localhost:${process.env.PORT || 3001}`,
       description: "Development server",
     },
   ],
@@ -29,4 +29,5 @@ const options = {
   apis: ["./routes/v1/*.js", "./app.js"],
 };
 
-export const swaggerSpec = swaggerJSDoc(options);
+const swaggerSpec = swaggerJSDoc(options);
+module.exports = swaggerSpec;
