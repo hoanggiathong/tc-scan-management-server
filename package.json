@@ -18,7 +18,9 @@
     "moment": "^2.30.1",
     "mongoose": "^8.18.0",
     "morgan": "~1.9.1",
-    "pug": "2.0.0-beta11"
+    "pug": "2.0.0-beta11",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
   },
   "_moduleAliases": {
     "@utils": "utils",
