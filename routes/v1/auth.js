@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('@/utils/jwt')
 const Users = require('@/models/users');
-const UserRoutes = require('@/models/user_routes');
+const logger = require('@/logger');
 
 /* GET users listing. */
 router.post('/login', async function(req, res, next) {
@@ -68,7 +68,7 @@ router.post('/refresh', async function(req, res, next) {
     })
 
   } catch (err) {
-    console.error('Refresh token error:', err);
+    logger.error('Refresh token error:', err);
     res.status(403).json({ message: 'Token verification failed' });
   }
 })

@@ -12,6 +12,8 @@ const tripParcelModel = require("@/models/tripParcel");
 
 const authorizationMiddleware = require('@/middleware/authorization');
 
+const logger = require('@/logger');
+
 router.get('/',  authorizationMiddleware, async (req, res, next) => {
     try {
         const { page = 1, limit = 1000, from_route } = req.query;
@@ -202,7 +204,7 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
     } catch (error) {
         await session.abortTransaction();
         await session.endSession();
-        console.log(error);
+        logger.error(error);
         return res.status(500).json({
             errorCode: 500,
             errorMessage: 'Lỗi khi cập nhật và gán kiện hàng',
