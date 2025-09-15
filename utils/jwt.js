@@ -1,5 +1,5 @@
 
-var jwt = require("jsonwebtoken");
+const jwt = require("jsonwebtoken");
 
 function generateAccessToken(user) {
     return jwt.sign(

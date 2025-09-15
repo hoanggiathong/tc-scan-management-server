@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const deliveriesModel = require('../models/Delivery');
+const deliveriesModel = require('@/models/Delivery');
 
 const getTodayDeliveriesByRoute = async (routeId) => {
     const startOfDay = new Date();

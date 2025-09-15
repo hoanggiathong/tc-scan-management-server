@@ -22,8 +22,6 @@
     "pug": "2.0.0-beta11"
   },
   "_moduleAliases": {
-    "@utils": "utils",
-    "@routes": "routes",
-    "@infra": "infra"
+    "@": "."
   }
 }

@@ -1,14 +1,14 @@
 const express = require("express");
-var router = express.Router();
+const router = express.Router();
 
-var authorizeToken = require('../../middleware/authorization');
+const authorizeToken = require('@/middleware/authorization');
 
-var authRouter = require('./auth');
-var userRouter = require('./user');
-var tripRouter = require('./trip');
+const authRouter = require('./auth');
+const userRouter = require('./user');
+const tripRouter = require('./trip');
 
-var driversData = require("../../data/driver.json");
-var vehiclesData = require("../../data/vehicle.json");
+const driversData = require("@/data/driver.json");
+const vehiclesData = require("@/data/vehicle.json");
 
 
 router.use('/auth', authRouter);

@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const routesModel = require("../models/routes")
+const routesModel = require("@/models/routes")
 
 const getRouteById = async (routeId) => {
     const route = await routesModel.findOne({ _id: routeId });

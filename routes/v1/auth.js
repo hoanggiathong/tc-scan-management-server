@@ -1,11 +1,9 @@
+const express = require('express');
+const router = express.Router();
 
-
-var express = require('express');
-var router = express.Router();
-
-var { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('../../utils/jwt')
-const Users = require('../../models/users');
-const UserRoutes = require('../../models/user_routes');
+const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = require('@/utils/jwt')
+const Users = require('@/models/users');
+const UserRoutes = require('@/models/user_routes');
 
 /* GET users listing. */
 router.post('/login', async function(req, res, next) {

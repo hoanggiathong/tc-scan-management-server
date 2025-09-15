@@ -1,16 +1,16 @@
-var express = require('express');
-var router = express.Router();
+const express = require('express');
+const router = express.Router();
 
 const mongoose = require('mongoose');
 const moment = require('moment');
 
-const shipService = require('../../services/ship');
-const routeService = require('../../services/route');
+const shipService = require('@/services/ship');
+const routeService = require('@/services/route');
 
-const tripModel = require("../../models/trip");
-const parcelModel = require("../../models/parcel");
+const tripModel = require("@/models/trip");
+const tripParcelModel = require("@/models/tripParcel");
 
-var authorizationMiddleware = require('../../middleware/authorization');
+const authorizationMiddleware = require('@/middleware/authorization');
 
 router.get('/',  authorizationMiddleware, async (req, res, next) => {
     try {
@@ -50,16 +50,16 @@ router.get('/:tripId/parcel', authorizationMiddleware, async (req, res, next) =>
         const { tripId } = req.params;
         const { page = 1, limit = 1000 } = req.query;
 
-        // Giả sử bạn có một model tên là parcelModel
+        // Giả sử bạn có một model tên là tripParcelModel
         const query = { tripId };
 
-        const parcels = await parcelModel
+        const parcels = await tripParcelModel
             .find(query)
             .sort({ createdAt: -1 }) // mới nhất trước
             .skip((+page - 1) * +limit)
             .limit(+limit);
 
-        const total = await parcelModel.countDocuments(query);
+        const total = await tripParcelModel.countDocuments(query);
 
         return res.status(200).json({
             data: parcels,
@@ -163,6 +163,7 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
                 driverName: driver_name,
                 vehiclePlate: vehicle_plate,
                 status: 'departed_from_hub',
+                createdBy: new mongoose.Types.ObjectId(req.user.userId)
             },
             { new: true, session }
         );
@@ -189,7 +190,7 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
 
 
         // Gán kiện hàng lên chuyến xe
-        await parcelModel.insertMany(parcelsToCreate);
+        await tripParcelModel.insertMany(parcelsToCreate);
 
         await session.commitTransaction();
         await session.endSession();

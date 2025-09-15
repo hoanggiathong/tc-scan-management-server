@@ -1,8 +1,8 @@
-var express = require('express');
-var router = express.Router();
-var authorizationMiddleware = require('../../middleware/authorization');
+const express = require('express');
+const router = express.Router();
+const authorizationMiddleware = require('@/middleware/authorization');
 
-const routes = require('../../models/routes')
+const routes = require('@/models/routes')
 
 router.get('/profile', authorizationMiddleware, async function(req, res, next) {
     const userId = req.user.userId
