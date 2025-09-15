@@ -13,6 +13,7 @@ const connectDB = require('./infra/db');
 connectDB()
 
 var v1Router = require('./routes/v1');
+var healthRouter = require('./routes/health');
 const {connect} = require("mongoose");
 
 var app = express();
@@ -31,6 +32,7 @@ app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, 'public')));
 
+app.use('/health', healthRouter);
 app.use('/v1', v1Router);
 
 // catch 404 and forward to error handler
