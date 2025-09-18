@@ -128,7 +128,8 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     const newTrip = new tripModel({
         tripCode: trip_code,
         fromRoute: route.code,
-        _id: new mongoose.Types.ObjectId()
+        _id: new mongoose.Types.ObjectId(),
+        createdBy: new mongoose.Types.ObjectId(req.user.userId)
     });
 
     try {

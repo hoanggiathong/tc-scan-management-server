@@ -8,6 +8,8 @@ const cookieParser = require('cookie-parser');
 const logger = require('morgan');
 const cors = require('cors');
 
+const timeout = require('connect-timeout');
+
 const connectDB = require('./infra/db');
 
 connectDB()
@@ -20,6 +22,9 @@ const app = express();
 app.use(cors());
 
 app.use(express.json());
+
+app.use(timeout(process.env.ENVIRONMENT !== 'production' ? '60s' : '10s'))
+
 
 // view engine setup
 app.set('views', path.join(__dirname, 'views'));
