@@ -6,6 +6,7 @@ const authorizeToken = require('@/middleware/authorization');
 const authRouter = require('./auth');
 const userRouter = require('./user');
 const tripRouter = require('./trip');
+const routeRouter = require('./route');
 
 const driversData = require("@/data/driver.json");
 const vehiclesData = require("@/data/vehicle.json");
@@ -14,6 +15,7 @@ const vehiclesData = require("@/data/vehicle.json");
 router.use('/auth', authRouter);
 router.use('/user', userRouter);
 router.use('/trip', tripRouter);
+router.use('/route', routeRouter);
 
 router.get('/drivers', authorizeToken, (req, res) => {
     if (process.env.ENVIRONMENT !== 'production') {

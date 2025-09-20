@@ -22,7 +22,8 @@ const deliverySchema = new Schema({
     subCode: { type: String },
     toRoute: { type: Schema.Types.ObjectId, ref: 'Route' },
     totalCost: { type: Number },
-    updatedAt: { type: Date, default: Date.now }
+    updatedAt: { type: Date, default: Date.now },
+    quantity: { type: Number },
 }, {
     versionKey: false
 });

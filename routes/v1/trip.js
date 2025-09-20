@@ -9,6 +9,7 @@ const routeService = require('@/services/route');
 
 const tripModel = require("@/models/trip");
 const tripParcelModel = require("@/models/tripParcel");
+const parcelStatusModel = require('@/models/parcelStatus');
 
 const authorizationMiddleware = require('@/middleware/authorization');
 
@@ -90,11 +91,35 @@ router.get('/get-shipment-in-day', authorizationMiddleware, async function(req, 
         })
     }
 
-    const shipmentData = await shipService.getTodayDeliveriesByRoute(routeId);
+    try {
+        let shipmentData = await shipService.getTodayDeliveriesByRoute(routeId);
+        const barcodes = shipmentData.map(s => {
+            return s.subCode
+        })
 
-    return res.status(200).json({
-       data: shipmentData,
-    })
+        const parcels = await parcelStatusModel.find({ barcode: { $in: barcodes } })
+
+        for (const parcel of parcels) {
+            const barcode = parcel.barcode
+
+            let shipmentIdx = shipmentData.findIndex(s => s.subCode === barcode)
+            if (shipmentIdx === -1) { continue }
+
+            shipmentData[shipmentIdx].quantity -= 1;
+        }
+
+        shipmentData = shipmentData.filter(s => s.quantity > 0)
+
+        return res.status(200).json({
+            data: shipmentData,
+        })
+
+    } catch (error) {
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: 'RouteId không tồn tại'
+        })
+    }
 })
 
 router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
@@ -129,7 +154,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
         tripCode: trip_code,
         fromRoute: route.code,
         _id: new mongoose.Types.ObjectId(),
-        createdBy: new mongoose.Types.ObjectId(req.user.userId)
+        createdBy: req.user.userId,
     });
 
     try {
@@ -182,10 +207,11 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
 
         // Gắn trip_id và departure_time vào từng parcel
         const parcelsToCreate = parcels.map(p => ({
+            deliveryId: p.deliveryId,
             tripId: updatedTrip._id,
-            parcelId: p.parcel_id,
+            parcelId: p.parcelId,
             name: p.name,
-            scannedAt: moment(p.scanned_at),
+            scannedAt: moment(p.scannedAt),
             barcode: p.barcode,
             departureTime: new Date(),
             quantity: p.quantity,
@@ -193,7 +219,30 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
 
 
         // Gán kiện hàng lên chuyến xe
-        await tripParcelModel.insertMany(parcelsToCreate);
+        const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate);
+
+        // Tạo parcel status
+        let parcelStatusList = []
+        for (const parcel of newTripParcels) {
+
+            let p = parcels.find(p => p.deliveryId === parcel.deliveryId.toString());
+            if (!p) { continue }
+
+            for (let i = 1; i <= parcel.quantity; i++) {
+                parcelStatusList.push({
+                    sequenceNumber: i,
+                    deliveryId: new mongoose.Types.ObjectId(p.deliveryId),
+                    tripId: new mongoose.Types.ObjectId(id),
+                    status: 'on_truck',
+                    parcelId: parcel._id,
+                    currentRoute: p.currentRoute,
+                    destinationRoute: p.destinationRoute,
+                    barcode: p.barcode,
+                })
+            }
+        }
+
+        await parcelStatusModel.insertMany(parcelStatusList);
 
         await session.commitTransaction();
         await session.endSession();

@@ -8,7 +8,7 @@ const userRoutesSchema = new mongoose.Schema({
     },
     routeId: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: 'routes', // hoặc 'Route' nếu bạn dùng model riêng cho tuyến
+        ref: 'routes',
         required: true
     },
     assignedBy: {
@@ -17,7 +17,8 @@ const userRoutesSchema = new mongoose.Schema({
         required: true
     }
 }, {
-    timestamps: true
+    timestamps: true,
+    collection: 'userRoutes'
 });
 
 module.exports = mongoose.model('userRoutes', userRoutesSchema);

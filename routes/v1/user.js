@@ -22,8 +22,6 @@ router.get('/profile', authorizationMiddleware, async function(req, res, next) {
             code: route.code,
         }
     })
-
-
 })
 
 module.exports = router;
