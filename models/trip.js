@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const TripSchema = new mongoose.Schema({
     _id: mongoose.Schema.Types.ObjectId, // MongoDB auto-generated ID
     tripCode: { type: String, required: true, unique: true }, // Unique trip identifier
-    fromRoute: { type: String, index: true },
+    route: { type: String, index: true },
     driverName: { type: String },              // Driver's full name
     vehiclePlate: { type: String },            // License plate number
     status: {
@@ -15,6 +15,11 @@ const TripSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Users',
         required: true
+    },
+    type: {
+        type: String,
+        enum: ['load', 'unload'], // Len hang, xuong hang
+        require: true
     }
 }, {timestamps: true});
 

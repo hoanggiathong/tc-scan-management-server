@@ -11,18 +11,13 @@ const ParcelStatusSchema = new mongoose.Schema({
         ref: 'Trip',
         required: true
     },
-    parcelId: {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: 'Trip',
-        required: true,
-    },
     sequenceNumber: {
         type: Number,
         required: true
     },
     status: {
         type: String,
-        enum: ['waiting', 'on_truck', 'delivered', 'rerouted'],                     // Trip status
+        enum: ['waiting', 'on_truck', 'delivered', 'rerouted'],
         default: 'waiting'
     },
     barcode: { type: String, required: true, index: true },

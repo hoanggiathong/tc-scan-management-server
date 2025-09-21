@@ -17,11 +17,17 @@ const logger = require('@/logger');
 
 router.get('/',  authorizationMiddleware, async (req, res, next) => {
     try {
-        const { page = 1, limit = 1000, from_route } = req.query;
+        const { page = 1, limit = 1000, route, type } = req.query;
 
         const query = {};
         query.status = 'departed_from_hub';
-        if (from_route) query.fromRoute = from_route;
+        if (route) query.route = route;
+
+        if (!type) {
+            return res.status(400).json({
+                errorMessage: "type is required"
+            })
+        }
 
         const trips = await tripModel
             .find(query)
@@ -122,12 +128,62 @@ router.get('/get-shipment-in-day', authorizationMiddleware, async function(req, 
     }
 })
 
-router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
-    const routeId = req.body.routeId;
+router.get('/get-shipment-unload', authorizationMiddleware, async function(req, res, next) {
+    const routeId = req.query.routeId
     if (!routeId || routeId.length === 0) {
         return res.status(403).json({
             errorCode: 403,
             errorMessage: 'RouteId không tồn tại'
+        })
+    }
+
+    try {
+        let shipmentData = await shipService.getTodayUnloadDeliveriesByRoute(routeId);
+        const barcodes = shipmentData.map(s => {
+            return s.subCode
+        })
+
+        const parcels = await parcelStatusModel.find({
+            barcode: { $in: barcodes },
+            status: 'delivered',
+        })
+
+        for (const parcel of parcels) {
+            const barcode = parcel.barcode
+
+            let shipmentIdx = shipmentData.findIndex(s => s.subCode === barcode)
+            if (shipmentIdx === -1) { continue }
+
+            shipmentData[shipmentIdx].quantity -= 1;
+        }
+
+        shipmentData = shipmentData.filter(s => s.quantity > 0)
+
+        return res.status(200).json({
+            data: shipmentData,
+        })
+
+    } catch (error) {
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: 'RouteId không tồn tại'
+        })
+    }
+})
+
+router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
+    const routeId = req.body.routeId;
+    const type = req.body.type;
+    if (!routeId || routeId.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'RouteId không tồn tại'
+        })
+    }
+    if (!type || type.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'Type không hợp lệ'
         })
     }
 
@@ -141,7 +197,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
 
     // Tìm chuyến xe gần nhất có mã bắt đầu bằng routePrefix
     let resCount = await tripModel.aggregate([
-        { $match: { fromRoute: route.code } },
+        { $match: { route: route.code } },
         { $count: "totalTrips" }
     ]);
 
@@ -152,9 +208,10 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     // Tạo document mới với mã vừa sinh
     const newTrip = new tripModel({
         tripCode: trip_code,
-        fromRoute: route.code,
+        route: route.code,
         _id: new mongoose.Types.ObjectId(),
         createdBy: req.user.userId,
+        type,
     });
 
     try {
@@ -169,7 +226,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     });
 })
 
-router.put('/:id', authorizationMiddleware, async (req, res) => {
+router.put('/load/:id', authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
     const { driver_name, vehicle_plate, parcels } = req.body;
 
@@ -178,6 +235,14 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
             errorCode: 400,
             errorMessage: 'Danh sách kiện hàng không hợp lệ'
         });
+    }
+
+    const trip = await tripModel.findOne({ _id: new mongoose.Types.ObjectId(id), type: 'load' });
+    if (!trip) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'trip id is forbidden'
+        })
     }
 
     const session = await mongoose.startSession();
@@ -219,7 +284,7 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
 
 
         // Gán kiện hàng lên chuyến xe
-        const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate);
+        const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate, { session });
 
         // Tạo parcel status
         let parcelStatusList = []
@@ -234,7 +299,6 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
                     deliveryId: new mongoose.Types.ObjectId(p.deliveryId),
                     tripId: new mongoose.Types.ObjectId(id),
                     status: 'on_truck',
-                    parcelId: parcel._id,
                     currentRoute: p.currentRoute,
                     destinationRoute: p.destinationRoute,
                     barcode: p.barcode,
@@ -242,7 +306,7 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
             }
         }
 
-        await parcelStatusModel.insertMany(parcelStatusList);
+        await parcelStatusModel.insertMany(parcelStatusList, { session });
 
         await session.commitTransaction();
         await session.endSession();
@@ -252,9 +316,9 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
             trip: updatedTrip,
         });
     } catch (error) {
+        logger.error(error);
         await session.abortTransaction();
         await session.endSession();
-        logger.error(error);
         return res.status(500).json({
             errorCode: 500,
             errorMessage: 'Lỗi khi cập nhật và gán kiện hàng',
@@ -262,6 +326,149 @@ router.put('/:id', authorizationMiddleware, async (req, res) => {
         });
     }
 });
+
+router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
+    const { id } = req.params;
+    const { driver_name, vehicle_plate, parcels } = req.body;
+    if (!Array.isArray(parcels) || parcels.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: "Không có danh sách hàng hoá đã quét"
+        })
+    }
+
+    const trip = await tripModel.findOne({ _id: new mongoose.Types.ObjectId(id), type: 'unload' });
+    if (!trip) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'trip id is forbidden'
+        })
+    }
+
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+        // Cập nhật chuyến xe
+        const updatedTrip = await tripModel.findByIdAndUpdate(
+            id,
+            {
+                driverName: driver_name,
+                vehiclePlate: vehicle_plate,
+                status: 'departed_from_hub',
+                createdBy: new mongoose.Types.ObjectId(req.user.userId)
+            },
+            { new: true, session }
+        );
+
+        if (!updatedTrip) {
+            await session.abortTransaction();
+            await session.endSession();
+            return res.status(400).json({
+                errorCode: 404,
+                errorMessage: 'Không tìm thấy chuyến xe'
+            });
+        }
+
+        // Check if number scanned is greater than number is on truck
+        let barcodes = []
+        for (const parcel of parcels) {
+            barcodes.push(parcel.barcode)
+        }
+
+        let currentParcelsStatus = await parcelStatusModel.find({
+            barcode: { $in: barcodes },
+            status: { $ne: 'delivered'}
+        })
+
+        let mapCurrentParcelStatus = {}
+        for (const parcel of currentParcelsStatus) {
+            if (!mapCurrentParcelStatus[parcel.barcode]) {
+                mapCurrentParcelStatus[parcel.barcode] = 0
+            }
+            mapCurrentParcelStatus[parcel.barcode]++
+        }
+
+        for (const parcel of parcels) {
+            // So luong da len xe
+            const currentParcel = mapCurrentParcelStatus[parcel.barcode];
+            if (!currentParcel || currentParcel === 0) {
+                await session.abortTransaction();
+                await session.endSession();
+                return res.status(400).json({
+                    errorMessage: 'Không thể tạo xuống xe do hàng hoá quét chưa lên xe',
+                    errorCode: 400,
+                })
+            }
+
+            if (currentParcel < parcel.quantity) {
+                await session.abortTransaction();
+                await session.endSession();
+                return res.status(400).json({
+                    errorMessage: 'Không thể tạo xuống xe do số lượng hàng hoá quét lớn hơn số lượng đã lên xe',
+                    errorCode: 400,
+                })
+            }
+        }
+
+        // Gắn trip_id và departure_time vào từng parcel
+        const parcelsToCreate = parcels.map(p => ({
+            deliveryId: p.deliveryId,
+            tripId: updatedTrip._id,
+            name: p.name,
+            scannedAt: moment(p.scannedAt),
+            barcode: p.barcode,
+            departureTime: new Date(),
+            quantity: p.quantity,
+        }));
+
+        // Save parcel to unload
+        const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate, { session });
+
+        let mapBarcodeQty = {}
+        for (const p of parcels) {
+            mapBarcodeQty[p.barcode] = {
+                quantity: p.quantity,
+                currentRoute: p.currentRoute,
+            };
+        }
+        // Update status to route
+        for (const currentParcel of currentParcelsStatus) {
+            const barcodeInfo = mapBarcodeQty[currentParcel.barcode]
+            if (barcodeInfo.quantity === 0) { continue; }
+
+            const currentRoute = barcodeInfo.currentRoute;
+            let status = '';
+            if (currentRoute === currentParcel.destinationRoute.toString()) {
+                status = 'delivered'
+            } else {
+                status = 'reroute'
+            }
+
+            await parcelStatusModel.updateOne({ _id: currentParcel._id }, {
+                status,
+                currentRoute,
+            });
+        }
+
+        await session.commitTransaction();
+        await session.endSession();
+
+        return res.status(200).json({
+            trip: updatedTrip,
+            message: "Xuống hàng thành công"
+        })
+    }
+    catch (error) {
+        logger.error(error);
+        await session.abortTransaction();
+        await session.endSession();
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: error.message
+        })
+    }
+})
 
 
 module.exports = router;
