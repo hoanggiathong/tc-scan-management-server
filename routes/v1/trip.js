@@ -276,7 +276,7 @@ router.put('/load/:id', authorizationMiddleware, async (req, res) => {
             tripId: updatedTrip._id,
             parcelId: p.parcelId,
             name: p.name,
-            scannedAt: moment(p.scannedAt),
+            scannedAt: moment.unix(p.scannedAt).toDate(),
             barcode: p.barcode,
             departureTime: new Date(),
             quantity: p.quantity,
@@ -389,34 +389,12 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
             mapCurrentParcelStatus[parcel.barcode]++
         }
 
-        for (const parcel of parcels) {
-            // So luong da len xe
-            const currentParcel = mapCurrentParcelStatus[parcel.barcode];
-            if (!currentParcel || currentParcel === 0) {
-                await session.abortTransaction();
-                await session.endSession();
-                return res.status(400).json({
-                    errorMessage: 'Không thể tạo xuống xe do hàng hoá quét chưa lên xe',
-                    errorCode: 400,
-                })
-            }
-
-            if (currentParcel < parcel.quantity) {
-                await session.abortTransaction();
-                await session.endSession();
-                return res.status(400).json({
-                    errorMessage: 'Không thể tạo xuống xe do số lượng hàng hoá quét lớn hơn số lượng đã lên xe',
-                    errorCode: 400,
-                })
-            }
-        }
-
         // Gắn trip_id và departure_time vào từng parcel
         const parcelsToCreate = parcels.map(p => ({
             deliveryId: p.deliveryId,
             tripId: updatedTrip._id,
             name: p.name,
-            scannedAt: moment(p.scannedAt),
+            scannedAt: moment.unix(p.scannedAt).toDate(),
             barcode: p.barcode,
             departureTime: new Date(),
             quantity: p.quantity,
@@ -430,6 +408,8 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
             mapBarcodeQty[p.barcode] = {
                 quantity: p.quantity,
                 currentRoute: p.currentRoute,
+                deliveryId: p.deliveryId,
+                destinationRoute: p.destinationRoute,
             };
         }
         // Update status to route
@@ -448,7 +428,40 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
             await parcelStatusModel.updateOne({ _id: currentParcel._id }, {
                 status,
                 currentRoute,
-            });
+            }, { session });
+
+            mapBarcodeQty[currentParcel.barcode].quantity -= 1;
+        }
+
+        // Create current parcel
+        let parcelStatusList = []
+        for (const [key, value] of Object.entries(mapBarcodeQty)) {
+            if (value.quantity === 0) { continue }
+
+            const currentRoute = value.currentRoute;
+
+            for (let i = 0; i < value.quantity; i++) {
+                const data = {
+                    sequenceNumber: 1,
+                    deliveryId: new mongoose.Types.ObjectId(value.deliveryId),
+                    tripId: new mongoose.Types.ObjectId(id),
+                    currentRoute: value.currentRoute,
+                    destinationRoute: value.destinationRoute,
+                    barcode: key,
+                }
+
+                if (currentRoute === value.destinationRoute.toString()) {
+                    data.status = 'delivered'
+                } else {
+                    data.status = 'reroute'
+                }
+
+                parcelStatusList.push({ ...data })
+            }
+        }
+
+        if (parcelStatusList.length > 0) {
+            await parcelStatusModel.insertMany(parcelStatusList, { session });
         }
 
         await session.commitTransaction();
