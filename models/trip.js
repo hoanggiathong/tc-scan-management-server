@@ -23,5 +23,6 @@ const TripSchema = new mongoose.Schema({
     }
 }, {timestamps: true});
 
+TripSchema.index({ driverName: 1, vehiclePlate: 1 });
 
 module.exports = mongoose.model('trip', TripSchema);

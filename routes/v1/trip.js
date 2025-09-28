@@ -10,6 +10,7 @@ const routeService = require('@/services/route');
 const tripModel = require("@/models/trip");
 const tripParcelModel = require("@/models/tripParcel");
 const parcelStatusModel = require('@/models/parcelStatus');
+const deliveryModel = require('@/models/delivery');
 
 const authorizationMiddleware = require('@/middleware/authorization');
 
@@ -174,6 +175,10 @@ router.get('/get-shipment-unload', authorizationMiddleware, async function(req, 
 router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
     const routeId = req.body.routeId;
     const type = req.body.type;
+
+    const driver = req.body.driver;
+    const vehiclePalette = req.body.vehiclePalette;
+
     if (!routeId || routeId.length === 0) {
         return res.status(403).json({
             errorCode: 403,
@@ -187,11 +192,46 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
         })
     }
 
+    if (!driver || driver.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'Tên tài xế không hợp lệ'
+        })
+    }
+
+    if (!vehiclePalette || vehiclePalette.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'Biển số xe không hợp lệ'
+        })
+    }
+
     const route = await routeService.getRouteById(routeId);
     if (!route) {
         return res.status(403).json({
             errorCode: 403,
             errorMessage: 'Không tồn tại route'
+        })
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const tripInDay = await tripModel.findOne({
+        route: route.code,
+        driverName: driver,
+        vehiclePlate: vehiclePalette,
+        createdAt: {$gte: todayStart, $lte: todayEnd},
+        type: type,
+    })
+
+    if (tripInDay) {
+        return res.status(201).json({
+            trip: tripInDay,
+            message: 'Chuyến xe đã được tạo trong ngày',
         })
     }
 
@@ -212,6 +252,8 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
         _id: new mongoose.Types.ObjectId(),
         createdBy: req.user.userId,
         type,
+        driverName: driver,
+        vehiclePlate: vehiclePalette,
     });
 
     try {
@@ -476,6 +518,113 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
         logger.error(error);
         await session.abortTransaction();
         await session.endSession();
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: error.message
+        })
+    }
+})
+
+router.get('/delivery/unknown/:barcode', async (req, res) => {
+    const barcode = req.params.barcode;
+    if (!barcode || barcode.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Barcode is invalid'
+        })
+    }
+
+    try {
+        const delivery = await shipService.getDeliveriesByBarcode(barcode);
+        if (!delivery) {
+            return res.status(404).json({
+                errorCode: 404,
+                errorMessage: 'Delivery not found'
+            })
+        }
+
+        const parcels = await parcelStatusModel.find({
+            barcode: barcode,
+            status: { $eq: 'delivered'}
+        })
+        const onHandQty = delivery.quantity - parcels.length
+        if (onHandQty === 0) {
+            return res.status(404).json({
+                errorCode: 404,
+                errorMessage: 'Delivery not found'
+            })
+        }
+
+        const fromRoute = await routeService.getRouteById(delivery.fromRoute.toString())
+        const toRoute = await routeService.getRouteById(delivery.toRoute.toString())
+
+        return res.status(200).json({
+            barcode: barcode,
+            fullCode: delivery.fullCode,
+            createdAt: moment(delivery.createdAt).unix(),
+            name: delivery.name,
+            onHandQuantity: onHandQty,
+            fromRoute: delivery.fromRoute,
+            toRoute: delivery.toRoute,
+            deliveryId: delivery._id.toString(),
+            message: `${toRoute.name}`
+        })
+    } catch (error) {
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: error.message
+        })
+    }
+})
+
+router.get('/deliveries/temp/goods', async (req, res) => {
+    const routeId = req.query.routeId
+
+    if (!routeId || routeId.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Route id is invalid'
+        })
+    }
+
+    try {
+        const parcelCnt = await parcelStatusModel.aggregate(
+            [
+                {
+                    $match: {
+                        currentRoute: new mongoose.Types.ObjectId(routeId),
+                        status: 'reroute',
+                    }
+                },
+                {
+                    $group: {
+                        _id: "$deliveryId",
+                        count: { $sum: 1 }
+                    }
+                }
+            ])
+
+        let mapParcelCnt = {}
+        for (const item of parcelCnt) {
+            mapParcelCnt[item._id.toString()] = item.count
+        }
+
+        const deliveryIds = parcelCnt.map(p => p._id)
+
+        const deliveries = await deliveryModel.find({
+            _id: { $in: deliveryIds },
+        })
+
+        for (let i = 0; i < deliveries.length; i++) {
+            deliveries[i].quantity = mapParcelCnt[deliveries[i]._id.toString()]
+        }
+
+
+        return res.status(200).json({
+            data: [...deliveries],
+        })
+    } catch (error) {
+        logger.error(error);
         return res.status(500).json({
             errorCode: 500,
             errorMessage: error.message

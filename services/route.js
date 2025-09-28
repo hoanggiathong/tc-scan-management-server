@@ -4,8 +4,7 @@ const routesModel = require("@/models/routes")
 const userRouteModel = require('@/models/userRoutes')
 
 const getRouteById = async (routeId) => {
-    const route = await routesModel.findOne({ _id: routeId });
-    return route;
+    return await routesModel.findOne({_id: routeId});
 };
 
 const getRouteAssignedUser = async (userId) => {

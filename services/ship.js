@@ -27,4 +27,12 @@ const getTodayUnloadDeliveriesByRoute = async (routeId) => {
     });
 };
 
-module.exports = { getTodayDeliveriesByRoute, getTodayUnloadDeliveriesByRoute };
+const getDeliveriesByBarcode = async (barcode) => {
+    return deliveriesModel.findOne({ subCode: barcode })
+}
+
+module.exports = {
+    getTodayDeliveriesByRoute,
+    getTodayUnloadDeliveriesByRoute,
+    getDeliveriesByBarcode
+};
