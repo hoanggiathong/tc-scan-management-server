@@ -1,8 +1,13 @@
-require('dotenv').config();
+const dotenv = require('dotenv');
+const path = require('path');
+
+// Load environment-specific .env file
+const envFile = process.env.NODE_ENV === 'uat' ? '.env.uat' : '.env';
+const envPath = path.join(__dirname, envFile);
+dotenv.config({ path: envPath });
 
 const createError = require('http-errors');
 const express = require('express');
-const path = require('path');
 const cookieParser = require('cookie-parser');
 const logger = require('morgan');
 const cors = require('cors');

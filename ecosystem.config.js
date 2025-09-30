@@ -6,7 +6,10 @@ module.exports = {
       cwd: './',
       instances: 1,
       exec_mode: 'fork',
-      env_file: './.env.uat',
+
+      env: {
+        NODE_ENV: 'uat',
+      },
 
       // Logging
       log_file: './logs/uat-combined.log',
