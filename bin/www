@@ -10,6 +10,12 @@ const http = require('http');
 const logger = require('@/logger');
 
 const mongoose = require('mongoose');
+
+// Log environment info on startup
+logger.info(`Starting server with environment: ${process.env.ENVIRONMENT || 'development'}`);
+logger.info(`MongoDB URI configured: ${process.env.MONGO_URI ? 'YES' : 'NO'}`);
+logger.info(`JWT secrets configured: ${process.env.ACCESS_TOKEN_SECRET ? 'YES' : 'NO'}`);
+
 /**
  * Get port from environment and store in Express.
  */
