@@ -268,6 +268,146 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     });
 })
 
+router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
+    const routeId = req.body.routeId;
+    const load = req.body.load;
+    const unload = req.body.unload;
+
+
+    if (!routeId || routeId.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'RouteId không tồn tại'
+        })
+    }
+    if (!load) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Type không hợp lệ'
+        })
+    }
+
+    if (!load.driver || !unload.driver || load.driver.length === 0 || unload.driver.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Tên tài xế không hợp lệ'
+        })
+    }
+
+    if (!load.vehiclePalette || !unload.vehiclePalette || load.vehiclePalette.length === 0 || unload.vehiclePalette.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Biển số xe không hợp lệ'
+        })
+    }
+
+    const route = await routeService.getRouteById(routeId);
+    if (!route) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    // Unload
+    let tripInDay = await tripModel.findOne({
+        route: route.code,
+        driverName: unload.driver,
+        vehiclePlate: unload.vehiclePalette,
+        createdAt: {$gte: todayStart, $lte: todayEnd},
+        type: 'unload',
+    })
+
+    let unloadTrip;
+
+    if (tripInDay) {
+        unloadTrip = tripInDay;
+    } else {
+        // Tìm chuyến xe gần nhất có mã bắt đầu bằng routePrefix
+        let resCount = await tripModel.aggregate([
+            { $match: { route: route.code } },
+            { $count: "totalTrips" }
+        ]);
+
+        let  numTrips = resCount[0]?.totalTrips || 0;
+
+        const trip_code = `${route.code}${(numTrips + 1).toString().padStart(6, '0')}`;
+
+        // Tạo document mới với mã vừa sinh
+        const newTrip = new tripModel({
+            tripCode: trip_code,
+            route: route.code,
+            _id: new mongoose.Types.ObjectId(),
+            createdBy: req.user.userId,
+            type: 'unload',
+            driverName: unload.driver,
+            vehiclePlate: unload.vehiclePalette,
+        });
+
+        try {
+            await newTrip.save();
+            unloadTrip = newTrip
+        } catch (ex) {
+            return res.status(409).json({})
+        }
+    }
+
+    // Unload
+    tripInDay = await tripModel.findOne({
+        route: route.code,
+        driverName: load.driver,
+        vehiclePlate: load.vehiclePalette,
+        createdAt: {$gte: todayStart, $lte: todayEnd},
+        type: 'load',
+    })
+
+    let loadTrip;
+
+    if (tripInDay) {
+        loadTrip = tripInDay;
+    } else {
+        // Tìm chuyến xe gần nhất có mã bắt đầu bằng routePrefix
+        let resCount = await tripModel.aggregate([
+            { $match: { route: route.code } },
+            { $count: "totalTrips" }
+        ]);
+
+        let  numTrips = resCount[0]?.totalTrips || 0;
+
+        const trip_code = `${route.code}${(numTrips + 1).toString().padStart(6, '0')}`;
+
+        // Tạo document mới với mã vừa sinh
+        const newTrip = new tripModel({
+            tripCode: trip_code,
+            route: route.code,
+            _id: new mongoose.Types.ObjectId(),
+            createdBy: req.user.userId,
+            type: 'load',
+            driverName: load.driver,
+            vehiclePlate: load.vehiclePalette,
+        });
+
+        try {
+            await newTrip.save();
+            loadTrip = newTrip
+        } catch (ex) {
+            return res.status(409).json({})
+        }
+    }
+
+    return res.status(201).json({
+        message: 'Tạo chuyến xe thành công',
+        unload: unloadTrip,
+        load: loadTrip,
+    });
+})
+
 router.put('/load/:id', authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
     const { driver_name, vehicle_plate, parcels } = req.body;
@@ -630,6 +770,42 @@ router.get('/deliveries/temp/goods', async (req, res) => {
             errorMessage: error.message
         })
     }
+})
+
+router.get('/deliveries/goods', async (req, res) => {
+    const barcode = req.query.barcode;
+    if (!barcode || barcode.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Barcode is invalid'
+        })
+    }
+
+    try {
+        const delivery = await deliveryModel.findOne({
+            subCode: barcode,
+        })
+
+        if (!delivery) {
+            return res.status(200).json({
+                delivery: null,
+            })
+        }
+
+        return res.status(200).json({
+           delivery,
+        })
+
+    } catch (error) {
+        logger.error(error);
+        return res.status(500).json({
+            errorCode: 500,
+            errorMessage: error.message
+        })
+    }
+
+
+    return res.status(200).json({})
 })
 
 
