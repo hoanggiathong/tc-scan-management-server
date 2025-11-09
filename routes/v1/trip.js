@@ -231,7 +231,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     if (tripInDay) {
         return res.status(201).json({
             trip: tripInDay,
-            message: 'Chuyến xe đã được tạo trong ngày',
+            message: 'Bổ sung chuyến xe cũ!',
         })
     }
 
@@ -263,7 +263,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
     }
 
     return res.status(201).json({
-        message: 'Tạo chuyến xe thành công',
+        message: 'Điều xe thành công',
         trip: newTrip
     });
 })
