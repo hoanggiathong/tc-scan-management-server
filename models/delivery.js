@@ -24,6 +24,8 @@ const deliverySchema = new Schema({
     totalCost: { type: Number },
     updatedAt: { type: Date, default: Date.now },
     quantity: { type: Number },
+    upItems: { type: String },
+    downItems: { type: String },
 }, {
     versionKey: false
 });
