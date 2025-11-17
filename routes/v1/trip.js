@@ -452,6 +452,20 @@ router.put('/load/:id', authorizationMiddleware, async (req, res) => {
             });
         }
 
+        for (const parcel of parcels) {
+
+            const deli = await deliveryModel.findById(parcel.deliveryId,  null,{ session })
+            if (!deli) { continue }
+
+            let upItems = deli.upItems ?? ''
+            upItems = upItems.split(',')
+            upItems.push(trip.tripCode + '[' + parcel.quantity.toString() + ']')
+
+            deli.upItems = upItems.filter(u => u.length > 0).join(',')
+            await deli.save()
+        }
+
+
         // Gắn trip_id và departure_time vào từng parcel
         const parcelsToCreate = parcels.map(p => ({
             deliveryId: p.deliveryId,
@@ -562,6 +576,19 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
             barcode: { $in: barcodes },
             status: { $ne: 'delivered'}
         })
+
+        for (const parcel of parcels) {
+
+            const deli = await deliveryModel.findById(parcel.deliveryId,  null,{ session })
+            if (!deli) { continue }
+
+            let downItems = deli.downItems ?? ''
+            downItems = downItems.split(',')
+            downItems.push(trip.tripCode + '[' + parcel.quantity.toString() + ']')
+
+            deli.downItems = downItems.filter(u => u.length > 0).join(',')
+            await deli.save()
+        }
 
         let mapCurrentParcelStatus = {}
         for (const parcel of currentParcelsStatus) {
