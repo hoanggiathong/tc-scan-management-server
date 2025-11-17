@@ -26,6 +26,7 @@ const deliverySchema = new Schema({
     quantity: { type: Number },
     upItems: { type: String },
     downItems: { type: String },
+    inventory: { type: String },
 }, {
     versionKey: false
 });
