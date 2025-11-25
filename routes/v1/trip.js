@@ -801,6 +801,7 @@ router.get('/deliveries/temp/goods', async (req, res) => {
 
 router.get('/deliveries/goods', async (req, res) => {
     const barcode = req.query.barcode;
+    const route = req.query.route;
     if (!barcode || barcode.length === 0) {
         return res.status(400).json({
             errorCode: 400,
@@ -808,7 +809,23 @@ router.get('/deliveries/goods', async (req, res) => {
         })
     }
 
+    if (!route || route.length === 0) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Route is invalid'
+        })
+    }
+
     try {
+
+        const routeData = await routeService.getRouteById(route);
+        if (!routeData) {
+            return res.status(400).json({
+                errorCode: 400,
+                errorMessage: 'Route is invalid'
+            })
+        }
+
         const delivery = await deliveryModel.findOne({
             subCode: barcode,
         })
@@ -817,6 +834,26 @@ router.get('/deliveries/goods', async (req, res) => {
             return res.status(200).json({
                 delivery: null,
             })
+        }
+
+        const parcelStatuses = await parcelStatusModel.findOne({
+            deliveryId: delivery.id,
+            barcode: barcode,
+            currentRoute: new mongoose.Types.ObjectId(route),
+            status: {
+                $in: ['delivered', 'reroute'],
+            }
+        })
+
+        if (!parcelStatuses) {
+            if (delivery.fromRoute.toString() !== route) {
+                return res.status(200).json({
+                    delivery: {
+                        ...delivery.toObject(),
+                        isReview: true,
+                    }
+                })
+            }
         }
 
         return res.status(200).json({

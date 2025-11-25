@@ -46,14 +46,24 @@ router.post('/',  authorizationMiddleware, async (req, res, next) => {
             routeId : routeId,
             routeCode: routeData.code,
             createdBy: req.user.userId,
-        }, { session })
+        })
+
+        await ParcelAuditModel.insertOne(newAuditParcel, { session});
 
         const auditParcelLogs = []
 
         for (const parcel of parcels) {
+            const deli = await DeliveryModel.findOne({
+                subCode: parcel.barcode,
+            }, {}, { session })
+
+            if (!deli) {
+                throw new Error('Delivery not found');
+            }
+
             const newAuditParcelLog = new ParcelAuditLogModel({
                 barcode: parcel.barcode,
-                quantity: parcel.quantity,
+                quantity: Math.min(parcel.quantity, deli.quantity),
                 scannedAt: moment.unix(parcel.scannedAt).toDate(),
                 parcelAuditId: new mongoose.Types.ObjectId(newAuditParcel.id),
                 createdBy: req.user.userId,
@@ -66,7 +76,6 @@ router.post('/',  authorizationMiddleware, async (req, res, next) => {
         for (const parcel of parcels) {
             const deli = await DeliveryModel.findOneAndUpdate({
                 subCode: parcel.barcode,
-
             }, {
                 $set: {
                     inventory:`${routeData.code} ${moment.unix(parcel.scannedAt).format('DD-MM-YYYY HH:mm:ss')}`
@@ -83,6 +92,8 @@ router.post('/',  authorizationMiddleware, async (req, res, next) => {
     } catch (error) {
         await session.abortTransaction();
         await session.endSession();
+
+        logger.error('error', error);
 
         return res.status(500).json({
             errorCode: 500,
