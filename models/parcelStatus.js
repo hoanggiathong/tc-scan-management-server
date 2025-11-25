@@ -5,11 +5,13 @@ const ParcelStatusSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         required: true,
         ref: 'Delivery',
+        index: true,
     }, // Đơn hàng
     tripId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Trip',
-        required: true
+        required: true,
+        index: true
     },
     sequenceNumber: {
         type: Number,
@@ -25,6 +27,7 @@ const ParcelStatusSchema = new mongoose.Schema({
         type: mongoose.Schema.Types.ObjectId,
         ref: 'routes',
         require: true,
+        index: true,
     },
     destinationRoute: {
         type: mongoose.Schema.Types.ObjectId,
