@@ -309,6 +309,8 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
         })
     }
 
+    let message = [];
+
     const todayStart = new Date();
     todayStart.setHours(0, 0, 0, 0);
 
@@ -328,6 +330,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
 
     if (tripInDay) {
         unloadTrip = tripInDay;
+        message.push('Xuống hàng: Bổ sung chuyến xe cũ!')
     } else {
         // Tìm chuyến xe gần nhất có mã bắt đầu bằng routePrefix
         let resCount = await tripModel.aggregate([
@@ -353,6 +356,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
         try {
             await newTrip.save();
             unloadTrip = newTrip
+            message.push('Xuống hàng: Điều xe thành công!')
         } catch (ex) {
             return res.status(409).json({})
         }
@@ -371,6 +375,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
 
     if (tripInDay) {
         loadTrip = tripInDay;
+        message.push('Lên hàng: Bổ sung chuyến xe cũ!')
     } else {
         // Tìm chuyến xe gần nhất có mã bắt đầu bằng routePrefix
         let resCount = await tripModel.aggregate([
@@ -396,13 +401,14 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
         try {
             await newTrip.save();
             loadTrip = newTrip
+            message.push('Lên hàng: Điều xe thành công!')
         } catch (ex) {
             return res.status(409).json({})
         }
     }
 
     return res.status(201).json({
-        message: 'Tạo chuyến xe thành công',
+        message: message.join('\n'),
         unload: unloadTrip,
         load: loadTrip,
     });
