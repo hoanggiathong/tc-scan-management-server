@@ -13,6 +13,8 @@ const connectDB = require('./infra/db');
 
 connectDB()
 
+require('@/cache');
+
 const v1Router = require('@/routes/v1');
 const healthRouter = require('@/routes/health');
 
