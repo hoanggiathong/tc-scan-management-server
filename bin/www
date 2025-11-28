@@ -16,6 +16,8 @@ logger.info(`Starting server with environment: ${process.env.ENVIRONMENT || 'dev
 logger.info(`MongoDB URI configured: ${process.env.MONGO_URI ? 'YES' : 'NO'}`);
 logger.info(`JWT secrets configured: ${process.env.ACCESS_TOKEN_SECRET ? 'YES' : 'NO'}`);
 
+
+const { mcClose } = require('@/cache');
 /**
  * Get port from environment and store in Express.
  */
@@ -114,6 +116,7 @@ function shutdown(signal) {
       logger.info('MongoDB connection closed.');
       process.exit(0);
     });
+    mcClose();
   });
 
   // Force shutdown if not closed in 10s

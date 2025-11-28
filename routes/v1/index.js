@@ -13,6 +13,15 @@ const ttsRouter = require('./tts');
 const driversData = require("@/data/driver.json");
 const vehiclesData = require("@/data/vehicle.json");
 
+const eupClient = require('@/external/eup')
+
+const { mcGet, mcSet, mcDelete } = require('@/cache')
+
+const { formatLicense } = require('@/utils/license')
+
+const logger = require('@/logger');
+
+const keyDataCache = "eup_data_vehicle"
 
 router.use('/auth', authRouter);
 router.use('/user', userRouter);
@@ -21,20 +30,53 @@ router.use('/route', routeRouter);
 router.use('/audit', auditRouter);
 router.use('/tts', ttsRouter);
 
-router.get('/drivers', authorizeToken, (req, res) => {
+router.get('/drivers', authorizeToken, async (req, res) => {
     if (process.env.ENVIRONMENT !== 'production') {
         return res.status(200).json(driversData)
     }
-    // TODO: implement call API partner
+
     return res.status(200).json(driversData)
 })
 
-router.get('/vehicles', authorizeToken, (req, res) => {
-    if (process.env.ENVIRONMENT !== 'production') {
+router.get('/vehicles', authorizeToken, async (req, res) => {
+    if (false) {
         return res.status(200).json(vehiclesData)
     }
-    // TODO: implement call API partner
-    return res.status(200).json(vehiclesData)
+
+    try {
+        const data = await mcGet(keyDataCache)
+        if (data) {
+            return res.status(200).json(JSON.parse(data))
+        }
+    } catch (error) {
+        logger.error(error)
+    }
+
+
+    try {
+
+        const newData = await eupClient.getRealtime()
+
+        const vehicleList = newData.result.map(item => {
+            return {
+                id: item.VehicleId,
+                license_plate: formatLicense(item.VehicleNo),
+            }
+        })
+
+
+        try {
+            await mcSet(keyDataCache, JSON.stringify(vehicleList), { expires: 300 })
+        }
+        catch (err) {
+            logger.error('Save to memcached error', err)
+        }
+
+        return res.status(200).json(vehicleList);
+    } catch (err) {
+        logger.error(err);
+        return res.status(500).json(err)
+    }
 })
 
 module.exports = router;
