@@ -593,6 +593,11 @@ router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
             downItems.push(trip.tripCode + '[' + parcel.quantity.toString() + ']')
 
             deli.downItems = downItems.filter(u => u.length > 0).join(',')
+
+            if (parcel.currentRoute === deli.toRoute.toString()) {
+                deli.quantityReturn = (deli.quantityReturn ?? 0) + parcel.quantity
+            }
+
             await deli.save()
         }
 
