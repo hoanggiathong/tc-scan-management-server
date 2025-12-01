@@ -64,6 +64,11 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
             }
         })
 
+        vehicleList.unshift({
+            id: 0,
+            license_plate: 'CHƯA XÁC ĐỊNH'
+        })
+
 
         try {
             await mcSet(keyDataCache, JSON.stringify(vehicleList), { expires: 300 })
