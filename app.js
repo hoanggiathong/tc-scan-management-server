@@ -2,7 +2,11 @@ const dotenv = require('dotenv');
 const path = require('path');
 
 // Load environment-specific .env file
-const envFile = process.env.NODE_ENV === 'uat' ? '.env.uat' : '.env';
+const envFiles = {
+  uat: '.env.uat',
+  production: '.env.production',
+};
+const envFile = envFiles[process.env.NODE_ENV] || '.env';
 const envPath = path.join(__dirname, envFile);
 dotenv.config({ path: envPath });
 
