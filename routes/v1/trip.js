@@ -172,6 +172,55 @@ router.get('/get-shipment-unload', authorizationMiddleware, async function(req, 
     }
 })
 
+router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(req, res, next) {
+    const routeId = req.query.routeId
+    const type = req.query.type
+
+    if (!routeId || routeId.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'RouteId không tồn tại'
+        })
+    }
+    if (!type || type.length === 0) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'Type không hợp lệ'
+        })
+    }
+    const route = await routeService.getRouteById(routeId);
+    if (!route) {
+        return res.status(403).json({
+            errorCode: 403,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
+
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+
+    const todayEnd = new Date();
+    todayEnd.setHours(23, 59, 59, 999);
+
+    const tripInDay = await tripModel.findOne({
+        route: route.code,
+        createdAt: {$gte: todayStart, $lte: todayEnd},
+        type: type,
+    })
+
+    if (!tripInDay) {
+        return res.status(404).json({
+            errorCode: 404,
+            errorMessage: "Not found"
+        })
+    }
+
+    return res.status(200).json({
+        data: tripInDay,
+    })
+})
+
 router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, next) {
     const routeId = req.body.routeId;
     const type = req.body.type;
