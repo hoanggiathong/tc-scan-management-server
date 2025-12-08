@@ -9,7 +9,7 @@ module.exports = {
 
       env: {
         NODE_ENV: 'uat',
-        PORT: 3000,
+        PORT: 3110,
       },
 
       // Logging
@@ -44,7 +44,7 @@ module.exports = {
 
       env: {
         NODE_ENV: 'production',
-        PORT: 3001,
+        PORT: 3111,
       },
 
       // Logging
