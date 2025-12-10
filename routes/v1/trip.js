@@ -203,21 +203,47 @@ router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(re
     const todayEnd = new Date();
     todayEnd.setHours(23, 59, 59, 999);
 
-    const tripInDay = await tripModel.findOne({
+    let tripInDay = await tripModel.findOne({
         route: route.code,
         createdAt: {$gte: todayStart, $lte: todayEnd},
         type: type,
     })
 
-    if (!tripInDay) {
-        return res.status(404).json({
-            errorCode: 404,
-            errorMessage: "Not found"
+    if (tripInDay) {
+        return res.status(200).json({
+            data: {
+                tripCode: tripInDay.tripCode,
+                driverName: tripInDay.driverName,
+                vehiclePlate: tripInDay.vehiclePlate
+            },
         })
     }
 
-    return res.status(200).json({
-        data: tripInDay,
+    let reverseType = ""
+    if (type === "load") {
+        reverseType = "unload"
+    } else {
+        reverseType = "load"
+    }
+
+    tripInDay = await tripModel.findOne({
+        route: route.code,
+        createdAt: {$gte: todayStart, $lte: todayEnd},
+        type: reverseType,
+    })
+
+    if (tripInDay) {
+        return res.status(200).json({
+            data: {
+                driverName: tripInDay.driverName,
+                vehiclePlate: tripInDay.vehiclePlate
+            },
+        })
+    }
+
+    return res.status(404).json({
+        errorCode: 404,
+        errorMessage: "Not found"
     })
 })
 
