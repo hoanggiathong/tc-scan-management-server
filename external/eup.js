@@ -18,6 +18,7 @@ const apiClient = axios.create({
 });
 
 const REALTIME_PATH = '/realtimeAll'
+const DRIVER_PATH = '/drivers'
 
 /**
  * Hàm ví dụ để gọi GET data
@@ -40,8 +41,30 @@ async function getRealtime() {
     }
 }
 
+/**
+ * Hàm ví dụ để gọi GET driver
+ * @returns {Promise<any>} Dữ liệu phản hồi
+ */
+
+async function getDriver() {
+    try {
+        const response = await apiClient.get(BASE_URL + DRIVER_PATH);
+        return response.data; // Axios tự động parse JSON và trả về .data
+    } catch (error) {
+        logger.error(`Lỗi khi gọi GET ${DRIVER_PATH}:` + error.message);
+        // Xử lý lỗi cụ thể (ví dụ: log chi tiết lỗi 4xx/5xx)
+        if (error.response) {
+            logger.error('Status:' + error.response.status);
+            logger.error('Data:' + error.response.data);
+        }
+        // Ném lỗi để Express route có thể bắt
+        throw new Error('Lỗi từ Third-Party API');
+    }
+}
+
 
 module.exports = {
     getRealtime,
+    getDriver,
     apiClient // Export cả instance nếu cần tùy chỉnh request
 };
