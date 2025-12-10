@@ -21,7 +21,8 @@ const { formatLicense } = require('@/utils/license')
 
 const logger = require('@/logger');
 
-const keyDataCache = "eup_data_vehicle"
+const keyDataVehicleCache = "eup_data_vehicle"
+const keyDataDriverCache = "eup_data_driver"
 
 router.use('/auth', authRouter);
 router.use('/user', userRouter);
@@ -31,11 +32,42 @@ router.use('/audit', auditRouter);
 router.use('/tts', ttsRouter);
 
 router.get('/drivers', authorizeToken, async (req, res) => {
-    if (process.env.ENVIRONMENT !== 'production') {
-        return res.status(200).json(driversData)
+
+    try {
+        const data = await mcGet(keyDataDriverCache)
+        if (data) {
+            return res.status(200).json(JSON.parse(data))
+        }
+    } catch (error) {
+        logger.error(error)
     }
 
-    return res.status(200).json(driversData)
+
+    try {
+
+        const newData = await eupClient.getDriver()
+
+        const driverList = newData.result.map(item => {
+            return {
+                id: item.driverId,
+                name: item.driverName,
+                vehicle_palette: item.driverLicenseNumber,
+                phone_number: item.driverTel,
+            }
+        })
+
+        try {
+            await mcSet(keyDataDriverCache, JSON.stringify(driverList), { expires: 300 })
+        }
+        catch (err) {
+            logger.error('Save to memcached error', err)
+        }
+
+        return res.status(200).json(driverList);
+    } catch (err) {
+        logger.error(err);
+        return res.status(500).json(err)
+    }
 })
 
 router.get('/vehicles', authorizeToken, async (req, res) => {
@@ -44,7 +76,7 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
     }
 
     try {
-        const data = await mcGet(keyDataCache)
+        const data = await mcGet(keyDataVehicleCache)
         if (data) {
             return res.status(200).json(JSON.parse(data))
         }
@@ -69,9 +101,8 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
             license_plate: 'CHƯA XÁC ĐỊNH'
         })
 
-
         try {
-            await mcSet(keyDataCache, JSON.stringify(vehicleList), { expires: 300 })
+            await mcSet(keyDataVehicleCache, JSON.stringify(vehicleList), { expires: 300 })
         }
         catch (err) {
             logger.error('Save to memcached error', err)
