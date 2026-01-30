@@ -19,7 +19,7 @@ const ParcelStatusSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['waiting', 'on_truck', 'delivered', 'rerouted'],
+        enum: ['waiting', 'on_truck', 'delivered', 'reroute'],
         default: 'waiting'
     },
     barcode: { type: String, required: true, index: true },
