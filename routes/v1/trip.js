@@ -868,6 +868,7 @@ router.get('/deliveries/temp/goods', async (req, res) => {
 
         const deliveries = await deliveryModel.find({
             _id: { $in: deliveryIds },
+            isReturn: { $ne: true }
         })
 
         for (let i = 0; i < deliveries.length; i++) {
