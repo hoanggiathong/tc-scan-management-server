@@ -13,6 +13,7 @@ const parcelStatusModel = require('@/models/parcelStatus');
 const deliveryModel = require('@/models/delivery');
 
 const authorizationMiddleware = require('@/middleware/authorization');
+const factoryIdempotencyMiddleware = require('@/middleware/idempotency');
 
 const logger = require('@/logger');
 
@@ -489,7 +490,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
     });
 })
 
-router.put('/load/:id', authorizationMiddleware, async (req, res) => {
+router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
     const { driver_name, vehicle_plate, parcels } = req.body;
 
@@ -605,7 +606,7 @@ router.put('/load/:id', authorizationMiddleware, async (req, res) => {
     }
 });
 
-router.put('/unload/:id', authorizationMiddleware, async (req, res) => {
+router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
     const { driver_name, vehicle_plate, parcels } = req.body;
     if (!Array.isArray(parcels) || parcels.length === 0) {
