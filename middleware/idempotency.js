@@ -5,8 +5,10 @@ function factoryIdempotencyMiddleware(prefix) {
     return async (req, res, next) => {
         const idempotencyKey = req.headers['idempotency-key'];
 
-        if (!idempotencyKey) {
-            return res.status(403).json({ message: 'Missing a idempotency key.' });
+        if (!idempotencyKey || idempotencyKey === '') {
+            next()
+            return
+            // return res.status(403).json({ message: 'Missing a idempotency key.' });
         }
 
         try {
