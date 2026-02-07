@@ -3,6 +3,9 @@ const { mcAdd, mcDelete } = require('@/cache')
 
 function factoryIdempotencyMiddleware(prefix) {
     return async (req, res, next) => {
+        if (!!process.env.IS_LOCAL) {
+            return next();
+        }
         const idempotencyKey = req.headers['idempotency-key'];
 
         if (!idempotencyKey || idempotencyKey === '') {
