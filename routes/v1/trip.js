@@ -215,7 +215,8 @@ router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(re
             data: {
                 tripCode: tripInDay.tripCode,
                 driverName: tripInDay.driverName,
-                vehiclePlate: tripInDay.vehiclePlate
+                vehiclePlate: tripInDay.vehiclePlate,
+                driverTel: tripInDay.driverTel,
             },
         })
     }
@@ -237,7 +238,8 @@ router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(re
         return res.status(200).json({
             data: {
                 driverName: tripInDay.driverName,
-                vehiclePlate: tripInDay.vehiclePlate
+                vehiclePlate: tripInDay.vehiclePlate,
+                driverTel: tripInDay.driverTel,
             },
         })
     }
@@ -254,6 +256,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
 
     const driver = req.body.driver;
     const vehiclePalette = req.body.vehiclePalette;
+    const driverTel = req.body.driverTel;
 
     if (!routeId || routeId.length === 0) {
         return res.status(403).json({
@@ -329,6 +332,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
         createdBy: req.user.userId,
         type,
         driverName: driver,
+        driverTel: driverTel,
         vehiclePlate: vehiclePalette,
     });
 
@@ -426,6 +430,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
             createdBy: req.user.userId,
             type: 'unload',
             driverName: unload.driver,
+            driverTel: unload.driverTel,
             vehiclePlate: unload.vehiclePalette,
         });
 
@@ -472,6 +477,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
             type: 'load',
             driverName: load.driver,
             vehiclePlate: load.vehiclePalette,
+            driverTel: load.driverTel,
         });
 
         try {
@@ -492,7 +498,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
 
 router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
-    const { driver_name, vehicle_plate, parcels } = req.body;
+    const { driver_name, vehicle_plate, parcels, driver_tel } = req.body;
 
     if (!Array.isArray(parcels) || parcels.length === 0) {
         return res.status(400).json({
@@ -519,6 +525,7 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
             {
                 driverName: driver_name,
                 vehiclePlate: vehicle_plate,
+                driverTel: driver_tel,
                 status: 'departed_from_hub',
                 createdBy: new mongoose.Types.ObjectId(req.user.userId)
             },
@@ -608,7 +615,7 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
 
 router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
-    const { driver_name, vehicle_plate, parcels } = req.body;
+    const { driver_name, vehicle_plate, parcels, driver_tel } = req.body;
     if (!Array.isArray(parcels) || parcels.length === 0) {
         return res.status(400).json({
             errorCode: 400,
@@ -634,6 +641,7 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
             {
                 driverName: driver_name,
                 vehiclePlate: vehicle_plate,
+                driverTel: driver_tel,
                 status: 'departed_from_hub',
                 createdBy: new mongoose.Types.ObjectId(req.user.userId)
             },
