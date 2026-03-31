@@ -6,6 +6,7 @@ const TripSchema = new mongoose.Schema({
     route: { type: String, index: true },
     driverName: { type: String },              // Driver's full name
     vehiclePlate: { type: String },            // License plate number
+    driverTel: { type: String },               // Driver's telephone
     status: {
         type: String,
         enum: ['draft', 'departed_from_hub'],                     // Trip status
