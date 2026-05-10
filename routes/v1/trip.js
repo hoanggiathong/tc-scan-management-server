@@ -618,7 +618,7 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
                 licensePlate: vehicle_plate,
                 scanCount: parcel.quantity,
                 syncTime: new Date(),
-                location: route.code,
+                location: route.name,
             }
 
             shipmentLogs.push(newLog)
@@ -764,7 +764,7 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
                 licensePlate: vehicle_plate,
                 scanCount: parcel.quantity,
                 syncTime: new Date(),
-                location: route.code,
+                location: route.name,
             }
 
             shipmentLogs.push(newLog)
