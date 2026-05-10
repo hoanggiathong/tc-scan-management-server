@@ -11,6 +11,7 @@ const tripModel = require("@/models/trip");
 const tripParcelModel = require("@/models/tripParcel");
 const parcelStatusModel = require('@/models/parcelStatus');
 const deliveryModel = require('@/models/delivery');
+const shipmentLogModel = require('@/models/shipmentLog');
 
 const authorizationMiddleware = require('@/middleware/authorization');
 const factoryIdempotencyMiddleware = require('@/middleware/idempotency');
@@ -515,6 +516,14 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
         })
     }
 
+    const route = await routeService.getRouteByCode(trip.route);
+    if (!route) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -593,6 +602,29 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
         }
 
         await parcelStatusModel.insertMany(parcelStatusList, { session });
+
+        let shipmentLogs = []
+        for (const parcel of newTripParcels) {
+            const newLog = {
+                _id: new mongoose.Types.ObjectId(),
+                fullCode: parcel.fullCode,
+                barcode: parcel.barcode,
+                tripId: parcel.tripId,
+                tripCode: trip.tripCode,
+                type: 'load',
+                actionTime: parcel.scannedAt,
+                driverName: driver_name,
+                driverPhone: driver_tel,
+                licensePlate: vehicle_plate,
+                scanCount: parcel.quantity,
+                syncTime: new Date(),
+                location: route.code,
+            }
+
+            shipmentLogs.push(newLog)
+        }
+
+        await shipmentLogModel.insertMany(shipmentLogs, { session });
 
         await session.commitTransaction();
         await session.endSession();
