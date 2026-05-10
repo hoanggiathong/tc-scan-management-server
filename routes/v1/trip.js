@@ -663,6 +663,14 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
         })
     }
 
+    const route = await routeService.getRouteByCode(trip.route);
+    if (!route) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -740,6 +748,29 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
 
         // Save parcel to unload
         const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate, { session });
+
+        let shipmentLogs = []
+        for (const parcel of newTripParcels) {
+            const newLog = {
+                _id: new mongoose.Types.ObjectId(),
+                fullCode: parcel.fullCode,
+                barcode: parcel.barcode,
+                tripId: parcel.tripId,
+                tripCode: trip.tripCode,
+                type: 'unload',
+                actionTime: parcel.scannedAt,
+                driverName: driver_name,
+                driverPhone: driver_tel,
+                licensePlate: vehicle_plate,
+                scanCount: parcel.quantity,
+                syncTime: new Date(),
+                location: route.code,
+            }
+
+            shipmentLogs.push(newLog)
+        }
+
+        await shipmentLogModel.insertMany(shipmentLogs, { session });
 
         let mapBarcodeQty = {}
         for (const p of parcels) {
