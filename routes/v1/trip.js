@@ -11,6 +11,7 @@ const tripModel = require("@/models/trip");
 const tripParcelModel = require("@/models/tripParcel");
 const parcelStatusModel = require('@/models/parcelStatus');
 const deliveryModel = require('@/models/delivery');
+const shipmentLogModel = require('@/models/shipmentLog');
 
 const authorizationMiddleware = require('@/middleware/authorization');
 const factoryIdempotencyMiddleware = require('@/middleware/idempotency');
@@ -215,7 +216,8 @@ router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(re
             data: {
                 tripCode: tripInDay.tripCode,
                 driverName: tripInDay.driverName,
-                vehiclePlate: tripInDay.vehiclePlate
+                vehiclePlate: tripInDay.vehiclePlate,
+                driverTel: tripInDay.driverTel,
             },
         })
     }
@@ -237,7 +239,8 @@ router.get('/get-latest-trip-in-day', authorizationMiddleware, async function(re
         return res.status(200).json({
             data: {
                 driverName: tripInDay.driverName,
-                vehiclePlate: tripInDay.vehiclePlate
+                vehiclePlate: tripInDay.vehiclePlate,
+                driverTel: tripInDay.driverTel,
             },
         })
     }
@@ -254,6 +257,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
 
     const driver = req.body.driver;
     const vehiclePalette = req.body.vehiclePalette;
+    const driverTel = req.body.driverTel;
 
     if (!routeId || routeId.length === 0) {
         return res.status(403).json({
@@ -329,6 +333,7 @@ router.post('/gen-trip-code', authorizationMiddleware, async function(req, res, 
         createdBy: req.user.userId,
         type,
         driverName: driver,
+        driverTel: driverTel,
         vehiclePlate: vehiclePalette,
     });
 
@@ -426,6 +431,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
             createdBy: req.user.userId,
             type: 'unload',
             driverName: unload.driver,
+            driverTel: unload.driverTel,
             vehiclePlate: unload.vehiclePalette,
         });
 
@@ -472,6 +478,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
             type: 'load',
             driverName: load.driver,
             vehiclePlate: load.vehiclePalette,
+            driverTel: load.driverTel,
         });
 
         try {
@@ -492,7 +499,7 @@ router.post('/transfer/gen-trip-code', authorizationMiddleware, async function(r
 
 router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
-    const { driver_name, vehicle_plate, parcels } = req.body;
+    const { driver_name, vehicle_plate, parcels, driver_tel } = req.body;
 
     if (!Array.isArray(parcels) || parcels.length === 0) {
         return res.status(400).json({
@@ -509,6 +516,14 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
         })
     }
 
+    const route = await routeService.getRouteByCode(trip.route);
+    if (!route) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -519,6 +534,7 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
             {
                 driverName: driver_name,
                 vehiclePlate: vehicle_plate,
+                driverTel: driver_tel,
                 status: 'departed_from_hub',
                 createdBy: new mongoose.Types.ObjectId(req.user.userId)
             },
@@ -587,6 +603,29 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
 
         await parcelStatusModel.insertMany(parcelStatusList, { session });
 
+        let shipmentLogs = []
+        for (const parcel of newTripParcels) {
+            const newLog = {
+                _id: new mongoose.Types.ObjectId(),
+                fullCode: parcel.fullCode,
+                barcode: parcel.barcode,
+                tripId: parcel.tripId,
+                tripCode: trip.tripCode,
+                type: 'load',
+                actionTime: parcel.scannedAt,
+                driverName: driver_name,
+                driverPhone: driver_tel,
+                licensePlate: vehicle_plate,
+                scanCount: parcel.quantity,
+                syncTime: new Date(),
+                location: route.name,
+            }
+
+            shipmentLogs.push(newLog)
+        }
+
+        await shipmentLogModel.insertMany(shipmentLogs, { session });
+
         await session.commitTransaction();
         await session.endSession();
 
@@ -608,7 +647,7 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
 
 router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationMiddleware, async (req, res) => {
     const { id } = req.params;
-    const { driver_name, vehicle_plate, parcels } = req.body;
+    const { driver_name, vehicle_plate, parcels, driver_tel } = req.body;
     if (!Array.isArray(parcels) || parcels.length === 0) {
         return res.status(400).json({
             errorCode: 400,
@@ -624,6 +663,14 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
         })
     }
 
+    const route = await routeService.getRouteByCode(trip.route);
+    if (!route) {
+        return res.status(400).json({
+            errorCode: 400,
+            errorMessage: 'Không tồn tại route'
+        })
+    }
+
     const session = await mongoose.startSession();
     session.startTransaction();
 
@@ -634,6 +681,7 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
             {
                 driverName: driver_name,
                 vehiclePlate: vehicle_plate,
+                driverTel: driver_tel,
                 status: 'departed_from_hub',
                 createdBy: new mongoose.Types.ObjectId(req.user.userId)
             },
@@ -700,6 +748,29 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
 
         // Save parcel to unload
         const newTripParcels = await tripParcelModel.insertMany(parcelsToCreate, { session });
+
+        let shipmentLogs = []
+        for (const parcel of newTripParcels) {
+            const newLog = {
+                _id: new mongoose.Types.ObjectId(),
+                fullCode: parcel.fullCode,
+                barcode: parcel.barcode,
+                tripId: parcel.tripId,
+                tripCode: trip.tripCode,
+                type: 'unload',
+                actionTime: parcel.scannedAt,
+                driverName: driver_name,
+                driverPhone: driver_tel,
+                licensePlate: vehicle_plate,
+                scanCount: parcel.quantity,
+                syncTime: new Date(),
+                location: route.name,
+            }
+
+            shipmentLogs.push(newLog)
+        }
+
+        await shipmentLogModel.insertMany(shipmentLogs, { session });
 
         let mapBarcodeQty = {}
         for (const p of parcels) {
