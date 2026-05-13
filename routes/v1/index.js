@@ -35,9 +35,9 @@ router.get('/drivers', authorizeToken, async (req, res) => {
     
     const staticDrivers = [
         {
-            id: '0000000000',
+            id: '66H-05907',
             name: 'Nguyễn Trọng Nghĩa (Tx CL)',
-            vehicle_palette: '66H-05907',
+            vehicle_palette: '0000000000',
             phone_number: '0900.000.000',
         },
     ]
