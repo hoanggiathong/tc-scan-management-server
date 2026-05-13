@@ -32,19 +32,33 @@ router.use('/audit', auditRouter);
 router.use('/tts', ttsRouter);
 
 router.get('/drivers', authorizeToken, async (req, res) => {
+    
+    const staticDrivers = [
+        {
+            id: '0000000000',
+            name: 'Nguyễn Trọng Nghĩa (Tx CL)',
+            vehicle_palette: '66H-05907',
+            phone_number: '0900.000.000',
+        },
+    ]
 
     try {
         const data = await mcGet(keyDataDriverCache)
+
         if (data) {
-            return res.status(200).json(JSON.parse(data))
+            const cachedDrivers = JSON.parse(data)
+
+            // merge driver cứng + driver api
+            return res.status(200).json([
+                ...staticDrivers,
+                ...cachedDrivers,
+            ])
         }
     } catch (error) {
         logger.error(error)
     }
 
-
     try {
-
         const newData = await eupClient.getDriver()
 
         const driverList = newData.result.map(item => {
@@ -56,16 +70,25 @@ router.get('/drivers', authorizeToken, async (req, res) => {
             }
         })
 
+        // merge driver cứng + driver api
+        const finalDriverList = [
+            ...staticDrivers,
+            ...driverList,
+        ]
+
         try {
-            await mcSet(keyDataDriverCache, JSON.stringify(driverList), { expires: 300 })
-        }
-        catch (err) {
+            await mcSet(
+                keyDataDriverCache,
+                JSON.stringify(driverList),
+                { expires: 300 }
+            )
+        } catch (err) {
             logger.error('Save to memcached error', err)
         }
 
-        return res.status(200).json(driverList);
+        return res.status(200).json(finalDriverList)
     } catch (err) {
-        logger.error(err);
+        logger.error(err)
         return res.status(500).json(err)
     }
 })
