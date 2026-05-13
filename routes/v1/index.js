@@ -110,16 +110,7 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
         const data = await mcGet(keyDataVehicleCache)
 
         if (data) {
-            const cachedVehicles = JSON.parse(data)
-
-            return res.status(200).json([
-                {
-                    id: 0,
-                    license_plate: 'CHƯA XÁC ĐỊNH',
-                },
-                ...staticVehicles,
-                ...cachedVehicles,
-            ])
+            return res.status(200).json(JSON.parse(data))
         }
     } catch (error) {
         logger.error(error)
@@ -135,26 +126,22 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
             }
         })
 
-        const finalVehicleList = [
-            {
-                id: 0,
-                license_plate: 'CHƯA XÁC ĐỊNH',
-            },
-            ...staticVehicles,
-            ...vehicleList,
-        ]
+        vehicleList.unshift({
+            id: 0,
+            license_plate: 'CHƯA XÁC ĐỊNH',
+        })
+
+        vehicleList.splice(1, 0, ...staticVehicles)
 
         try {
-            await mcSet(
-                keyDataVehicleCache,
-                JSON.stringify(vehicleList),
-                { expires: 300 }
-            )
+            await mcSet(keyDataVehicleCache, JSON.stringify(vehicleList), {
+                expires: 300,
+            })
         } catch (err) {
             logger.error('Save to memcached error', err)
         }
 
-        return res.status(200).json(finalVehicleList)
+        return res.status(200).json(vehicleList)
     } catch (err) {
         logger.error(err)
         return res.status(500).json(err)
