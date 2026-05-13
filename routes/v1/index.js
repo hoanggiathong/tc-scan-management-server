@@ -35,7 +35,7 @@ router.get('/drivers', authorizeToken, async (req, res) => {
     
     const staticDrivers = [
         {
-            id: '66H-05907',
+            id: 99999999,
             name: 'Nguyễn Trọng Nghĩa (Tx CL)',
             vehicle_palette: '0000000000',
             phone_number: '0900.000.000',
@@ -94,22 +94,38 @@ router.get('/drivers', authorizeToken, async (req, res) => {
 })
 
 router.get('/vehicles', authorizeToken, async (req, res) => {
+    
+    const staticVehicles = [
+        {
+            id: '000000',
+            license_plate: '66H-059.07',
+        },
+    ]
+
     if (false) {
         return res.status(200).json(vehiclesData)
     }
 
     try {
         const data = await mcGet(keyDataVehicleCache)
+
         if (data) {
-            return res.status(200).json(JSON.parse(data))
+            const cachedVehicles = JSON.parse(data)
+
+            return res.status(200).json([
+                {
+                    id: 0,
+                    license_plate: 'CHƯA XÁC ĐỊNH',
+                },
+                ...staticVehicles,
+                ...cachedVehicles,
+            ])
         }
     } catch (error) {
         logger.error(error)
     }
 
-
     try {
-
         const newData = await eupClient.getRealtime()
 
         const vehicleList = newData.result.map(item => {
@@ -119,21 +135,28 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
             }
         })
 
-        vehicleList.unshift({
-            id: 0,
-            license_plate: 'CHƯA XÁC ĐỊNH'
-        })
+        const finalVehicleList = [
+            {
+                id: 0,
+                license_plate: 'CHƯA XÁC ĐỊNH',
+            },
+            ...staticVehicles,
+            ...vehicleList,
+        ]
 
         try {
-            await mcSet(keyDataVehicleCache, JSON.stringify(vehicleList), { expires: 300 })
-        }
-        catch (err) {
+            await mcSet(
+                keyDataVehicleCache,
+                JSON.stringify(vehicleList),
+                { expires: 300 }
+            )
+        } catch (err) {
             logger.error('Save to memcached error', err)
         }
 
-        return res.status(200).json(vehicleList);
+        return res.status(200).json(finalVehicleList)
     } catch (err) {
-        logger.error(err);
+        logger.error(err)
         return res.status(500).json(err)
     }
 })
