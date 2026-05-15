@@ -38,7 +38,13 @@ router.get('/drivers', authorizeToken, async (req, res) => {
             id: 99999999,
             name: 'Nguyễn Trọng Nghĩa (Tx CL)',
             vehicle_palette: '0000000000',
-            phone_number: '0900.000.000',
+            phone_number: '0900000000',
+        },
+        {
+            id: 99999998,
+            name: 'Huỳnh Thanh Phong',
+            vehicle_palette: '0000000001',
+            phone_number: '0963332727',
         },
     ]
 
@@ -98,7 +104,11 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
     const staticVehicles = [
         {
             id: '000000',
-            license_plate: '66H-059.07',
+            license_plate: '66H-05907',
+        },
+        {
+            id: '000001',
+            license_plate: '66H-04242',
         },
     ]
 
