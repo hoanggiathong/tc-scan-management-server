@@ -32,6 +32,8 @@ router.get('/',  authorizationMiddleware, async (req, res, next) => {
             })
         }
 
+        query.type = type;
+
         const trips = await tripModel
             .find(query)
             .sort({ createdAt: -1 }) // mới nhất trước
