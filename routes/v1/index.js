@@ -46,6 +46,18 @@ router.get('/drivers', authorizeToken, async (req, res) => {
             vehicle_palette: '0000000001',
             phone_number: '0963332727',
         },
+        {
+            id: 99999997,
+            name: 'Trần Văn Ngoan',
+            vehicle_palette: '0000000002',
+            phone_number: '0908770999',
+        },
+        {
+            id: 99999996,
+            name: 'Trương Nhựt Thanh',
+            vehicle_palette: '0000000003',
+            phone_number: '0969951451',
+        },
     ]
 
     try {
@@ -109,6 +121,10 @@ router.get('/vehicles', authorizeToken, async (req, res) => {
         {
             id: '000001',
             license_plate: '66H-04242',
+        },
+        {
+            id: '000002',
+            license_plate: '67C-08694',
         },
     ]
 
