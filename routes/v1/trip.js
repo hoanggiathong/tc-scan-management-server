@@ -32,6 +32,8 @@ router.get('/',  authorizationMiddleware, async (req, res, next) => {
             })
         }
 
+        query.type = type;
+
         const trips = await tripModel
             .find(query)
             .sort({ createdAt: -1 }) // mới nhất trước
@@ -557,7 +559,8 @@ router.put('/load/:id', factoryIdempotencyMiddleware('load'), authorizationMiddl
 
             let upItems = deli.upItems ?? ''
             upItems = upItems.split(',')
-            upItems.push(trip.tripCode + '[' + parcel.quantity.toString() + ']')
+
+            upItems.unshift(trip.tripCode + '[' + parcel.quantity.toString() + ']')
 
             deli.upItems = upItems.filter(u => u.length > 0).join(',')
             await deli.save()
@@ -715,7 +718,8 @@ router.put('/unload/:id', factoryIdempotencyMiddleware('unload'), authorizationM
 
             let downItems = deli.downItems ?? ''
             downItems = downItems.split(',')
-            downItems.push(trip.tripCode + '[' + parcel.quantity.toString() + ']')
+
+            downItems.unshift(trip.tripCode + '[' + parcel.quantity.toString() + ']')
 
             deli.downItems = downItems.filter(u => u.length > 0).join(',')
 
